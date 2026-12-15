@@ -35,6 +35,8 @@ export function Dna() {
   const [mismatch, setMismatch] = useState(-1)
   const [gap, setGap] = useState(-2)
   const [run, setRun] = useState(0)
+  // The fill plays once per run. After it, typing updates the matrix at once.
+  const [played, setPlayed] = useState(-1)
   const [ref, seen] = useSeen<HTMLDivElement>(0.3)
 
   const r = align(a, b, match, mismatch, gap)
@@ -88,11 +90,11 @@ export function Dna() {
           </div>
         </div>
         <div className="matrix-wrap">
-          <svg key={run} className={`matrix${seen ? ' go' : ''}`} viewBox={`0 0 ${w} ${h}`} style={{ maxWidth: w * 1.15 }} role="img"
+          <svg key={run} className={`matrix ${!seen ? 'wait' : played === run ? '' : 'go'}`} viewBox={`0 0 ${w} ${h}`} style={{ maxWidth: w * 1.15 }} role="img"
             aria-label={`Score matrix for ${a || 'nothing'} and ${b || 'nothing'}. Best score ${r.score}.`}>
             {[...a].map((ch, j) => <text key={j} x={at(j + 1)} y={CELL / 2} className="letter">{ch}</text>)}
             {[...b].map((ch, i) => <text key={i} x={CELL / 2} y={at(i + 1)} className="letter">{ch}</text>)}
-            <polyline className="route" pathLength="1" points={[...r.path].reverse().map(([i, j]) => `${at(j)},${at(i)}`).join(' ')} />
+            <polyline className="route" onAnimationEnd={() => setPlayed(run)} pathLength="1" points={[...r.path].reverse().map(([i, j]) => `${at(j)},${at(i)}`).join(' ')} />
             {r.matrix.map((row, i) => row.map((v, j) => {
               const t = (v - low) / span
               const hot = onPath.has(`${i},${j}`)
