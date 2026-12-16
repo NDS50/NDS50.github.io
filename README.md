@@ -31,9 +31,8 @@ npm run dev
 
 ## Publish it
 
-The build uses relative paths, so `dist/` works on any static host. For GitHub Pages, make the repository
-public (or use a paid plan), then set Settings > Pages > Source to GitHub Actions. The workflow in
-`.github/workflows/site.yml` tests and builds every push, and publishes once the repository is public.
+Live at <https://nds50.github.io/>. Every push to `main` is tested, built and published by
+`.github/workflows/site.yml`. The build uses relative paths, so `dist/` also works on any other static host.
 
 ## Credits
 
