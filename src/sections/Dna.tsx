@@ -1,7 +1,10 @@
 import { useState } from 'react'
+import { Change, Examples } from '../components/Explain'
 import { Project } from '../components/Project'
+import { WhyCell } from '../figures/WhyCell'
 import { align } from '../lib/align'
 import { useSeen } from '../lib/hooks'
+import { dnaChange } from '../lib/why'
 
 const MAX = 12
 const clean = (s: string) => s.toUpperCase().replace(/[^A-Z]/g, '').slice(0, MAX)
@@ -39,7 +42,11 @@ export function Dna() {
   const [played, setPlayed] = useState(-1)
   const [ref, seen] = useSeen<HTMLDivElement>(0.3)
 
+  const [picked, setPicked] = useState<[number, number]>([4, 4])
+
   const r = align(a, b, match, mismatch, gap)
+  const cell: [number, number] = [Math.min(picked[0], b.length), Math.min(picked[1], a.length)]
+  const better = dnaChange(a, b, match, mismatch, gap)
   const flat = r.matrix.flat()
   const low = Math.min(...flat)
   const span = Math.max(...flat) - low || 1
@@ -60,6 +67,7 @@ export function Dna() {
           route is the alignment.
         </p>
       }
+      explain={<WhyCell a={a} b={b} matrix={r.matrix} match={match} mismatch={mismatch} gap={gap} cell={cell} go={setPicked} />}
       limits={
         <p>
           It aligns two sequences at a time, end to end. Time and memory grow with the product of their
@@ -69,13 +77,7 @@ export function Dna() {
     >
       <div className="demo dna" ref={ref}>
         <div className="panel">
-          <div className="presets">
-            {PRESETS.map((p) => (
-              <button key={p.label} type="button" className="button quiet" onClick={() => { setA(p.a); setB(p.b); setRun(run + 1) }}>
-                {p.label}
-              </button>
-            ))}
-          </div>
+          <Examples items={PRESETS.map((p) => ({ label: p.label, load: () => { setA(p.a); setB(p.b); setRun(run + 1) } }))} />
           <label className="field">Across the top
             <input value={a} onChange={(e) => setA(clean(e.target.value))} spellCheck={false} autoComplete="off" />
           </label>
@@ -99,7 +101,7 @@ export function Dna() {
               const t = (v - low) / span
               const hot = onPath.has(`${i},${j}`)
               return (
-                <g key={`${i},${j}`} className="cell" style={{ animationDelay: `${(i + j) * 34}ms` }}>
+                <g key={`${i},${j}`} className="cell" data-picked={(cell[0] === i && cell[1] === j) || undefined} onClick={() => setPicked([i, j])} style={{ animationDelay: `${(i + j) * 34}ms` }}>
                   <circle cx={at(j)} cy={at(i)} r={10 + t * 11} className={hot ? 'hot' : ''}
                     style={hot ? undefined : { fill: `color-mix(in oklab, #1f5a4b, #d9e37f ${Math.round(t * 100)}%)` }} />
                   <text x={at(j)} y={at(i)} className={hot ? 'hot' : t > 0.32 ? 'dark' : ''}>{signed(v)}</text>
@@ -115,6 +117,11 @@ export function Dna() {
             </div>
             <p aria-hidden="true">Score {signed(r.score)}</p>
           </div>
+          <Change>
+            {better
+              ? `Swap letter ${better.at + 1} down the side, ${better.from}, for ${better.to}, and the score goes from ${signed(r.score)} to ${signed(better.score)}.`
+              : 'No single swap down the side can raise this score.'}
+          </Change>
         </div>
       </div>
     </Project>

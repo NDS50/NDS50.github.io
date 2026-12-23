@@ -11,7 +11,7 @@ export function Hero() {
   const [noise, setNoise] = useState(10)
   return (
     <div className="hero">
-      <Plate className="hero-plate" draw={drawName} palette={PLATE} noise={noise / 100} from={1} dot={dotSize} lens seed={11} />
+      <Plate className="hero-plate" draw={drawName} palette={PLATE} noise={noise / 100} from={1} dot={dotSize} lens deep seed={11} />
       <div className="wrap hero-text">
         <h1><span>I’m Naushad. </span>I turn noisy input into decisions you can rely on.</h1>
         <div className="hero-side">

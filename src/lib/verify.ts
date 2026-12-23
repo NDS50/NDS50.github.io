@@ -13,8 +13,8 @@ export function ratio(a: string, b: string): number {
   return (200 * prev[b.length]) / total
 }
 
-const normalise = (s: string) => s.replace(/[^a-zA-Z0-9\s]/g, '').trim().toUpperCase()
-const sortTokens = (s: string) => s.split(/\s+/).filter(Boolean).sort().join(' ')
+export const normalise = (s: string) => s.replace(/[^a-zA-Z0-9\s]/g, '').trim().toUpperCase()
+export const sortTokens = (s: string) => s.split(/\s+/).filter(Boolean).sort().join(' ')
 
 const MONTHS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec']
 

@@ -1,9 +1,12 @@
 import { useEffect, useRef, useState } from 'react'
+import { Change, Examples } from '../components/Explain'
 import { Project } from '../components/Project'
 import { Range } from '../components/Range'
+import { DecisionMap } from '../figures/DecisionMap'
 import { classifyFrom, DotField } from '../lib/dotfield'
 import { useReducedMotion } from '../lib/hooks'
 import { decide, SPECIES, type SpeciesKey } from '../lib/plant'
+import { plantChange } from '../lib/why'
 
 const PALETTE = [
   ['#c6d896', '#d5e2ac', '#b9cd83', '#cddc9f'],
@@ -48,6 +51,7 @@ function drawPlant(c: CanvasRenderingContext2D, size: number, droop: number, moi
   c.fillRect(38.5, level, 23, 94 - level)
 }
 
+const THEN = { WATER: 'water it', SKIP: 'skip watering', HOLD: 'hold off' }
 const WORDS = { WATER: 'Water it', SKIP: 'Skip watering', HOLD: 'Hold off' }
 
 export function Plant() {
@@ -58,6 +62,11 @@ export function Plant() {
   const { act, why } = decide(moisture, rain, threshold)
   const droop = Math.max(0, Math.min(1, (threshold - moisture) / threshold))
   const dry = moisture < threshold
+  const change = plantChange(moisture, rain, threshold)
+  const set = (m: number, r: number) => {
+    setMoisture(m)
+    setRain(r)
+  }
 
   const canvas = useRef<HTMLCanvasElement>(null)
   const field = useRef<DotField | null>(null)
@@ -99,6 +108,7 @@ export function Plant() {
           score for up to four plants.
         </p>
       }
+      explain={<DecisionMap moisture={moisture} rain={rain} threshold={threshold} set={set} />}
       limits={
         <p>
           The sensor readings are simulated, in the dashboard as well as here. Connecting a real soil sensor
@@ -120,6 +130,12 @@ export function Plant() {
             <p className="verdict">{WORDS[act]}</p>
             <p className="why">{why}</p>
           </div>
+          <Change>
+            {change
+              ? `If ${change.axis === 'soil' ? 'the soil' : 'the chance of rain'} were ${change.up ? 'up' : 'down'} at ${change.to}%, the answer would be to ${THEN[change.act]}.`
+              : 'Nothing on its own. The soil is wet and rain is likely, so both would have to change.'}
+          </Change>
+          <Examples items={[{ label: 'Dry, clear sky', load: () => set(18, 10) }, { label: 'Dry, storm coming', load: () => set(18, 85) }, { label: 'Soaked', load: () => set(84, 20) }]} />
         </div>
       </div>
     </Project>

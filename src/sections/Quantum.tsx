@@ -1,8 +1,11 @@
 import { useMemo, useState } from 'react'
+import { Change, Examples } from '../components/Explain'
 import { Project } from '../components/Project'
 import { Range } from '../components/Range'
+import { BeatIt } from '../figures/BeatIt'
 import { useSeen } from '../lib/hooks'
 import { chsh, OUTCOMES, outcomeProbabilities, sample } from '../lib/quantum'
+import { breakingNoise } from '../lib/why'
 
 const SHOTS = 256
 const PER_ROW = 8
@@ -18,6 +21,11 @@ export function Quantum() {
   const fill = [0, 0, 0, 0]
   const s = chsh(h / 100, cx / 100)
   const entangled = s > 2
+  const edge = Math.max(0, breakingNoise(h / 100) * 100)
+  const load = (a: number, b: number) => () => {
+    setH(a)
+    setCx(b)
+  }
   const wrong = Math.round(((counts[1] + counts[2]) / SHOTS) * 100)
 
   return (
@@ -33,6 +41,7 @@ export function Quantum() {
           molecule.
         </p>
       }
+      explain={<BeatIt score={s} />}
       limits={
         <p>
           Everything here is simulated. The repository has a script for running on IBM Quantum hardware, but
@@ -55,6 +64,7 @@ export function Quantum() {
           <Range label="Noise on the Hadamard gate" value={h} onChange={setH} max={40} />
           <Range label="Noise on the CNOT gate" value={cx} onChange={setCx} max={60} />
           <button type="button" className="button" onClick={() => setSeed(seed + 1)}>Run {SHOTS} measurements</button>
+          <Examples items={[{ label: 'No noise', load: load(0, 0) }, { label: 'Some noise', load: load(1, 5) }, { label: 'Too much', load: load(5, 40) }]} />
         </div>
         <div className="results">
           <svg key={seed} className={`shots${seen ? ' go' : ''}`} viewBox="0 0 400 262" role="img"
@@ -82,6 +92,11 @@ export function Quantum() {
               <span style={{ left: 0 }}>0</span>
               <span style={{ left: `${(2 / LIMIT) * 100}%` }}>2, classical limit</span>
             </div>
+            <Change>
+              {entangled
+                ? `Raise the CNOT noise past ${edge.toFixed(0)}% and the entanglement can no longer be shown.`
+                : `Bring the CNOT noise below ${edge.toFixed(0)}% and the entanglement shows again.`}
+            </Change>
           </div>
         </div>
       </div>

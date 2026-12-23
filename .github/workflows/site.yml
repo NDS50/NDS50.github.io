@@ -25,6 +25,13 @@ jobs:
       - run: npm ci
       - run: npm test
       - run: npm run build
+      # The first version stays online at /v1/, built from its tag.
+      - uses: actions/checkout@v7
+        with:
+          ref: v1
+          path: first
+      - run: npm ci && npm run build && mv dist ../dist/v1
+        working-directory: first
       - uses: actions/upload-pages-artifact@v5
         if: ${{ !github.event.repository.private }}
         with:

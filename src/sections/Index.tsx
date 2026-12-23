@@ -84,6 +84,13 @@ const ITEMS: { id: string; name: string; does: string; draw: Draw }[] = [
       }
     }),
   },
+  {
+    id: 'stock', name: 'Inventory Manager', does: 'Says what to reorder before it runs out',
+    draw: on100((c) => {
+      for (const [x, y] of [[29, 62], [71, 62], [50, 26]]) c.fillRect(x - 16, y - 15, 32, 30)
+      line(c, 7, 11, 85, 89, 85)
+    }),
+  },
 ]
 
 function IndexPlate({ item, seed }: { item: (typeof ITEMS)[number]; seed: number }) {
@@ -108,7 +115,7 @@ export function Index() {
   return (
     <section id="projects" className="index" aria-labelledby="projects-h">
       <div className="wrap">
-        <h2 id="projects-h">Five projects you can test here</h2>
+        <h2 id="projects-h">Six projects you can test here</h2>
         <ul>{ITEMS.map((item, i) => <IndexPlate key={item.id} item={item} seed={i + 21} />)}</ul>
       </div>
     </section>

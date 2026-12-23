@@ -12,6 +12,7 @@ type Dot = {
   stray: number // class it takes when it does
   cur: number; next: number // colour indices
   s: number // scale, dips to zero while the dot changes colour
+  z: number // depth, -1 to 1. Tilting the field slides near and far dots apart
 }
 
 const SHRINK = 1 / 90
@@ -29,6 +30,8 @@ export class DotField {
   private classify: Classify = () => 0
   private noise = 0
   private lens: { x: number; y: number; r: number } | null = null
+  private tilt = [0, 0]
+  private aim = [0, 0]
   private ramp: { from: number; to: number; start: number; ms: number } | null = null
 
   constructor(private canvas: HTMLCanvasElement, private palette: Palette, private still: boolean) {
@@ -77,13 +80,16 @@ export class DotField {
             continue
         }
         const stray = next() < 0.6 ? 0 : 1 + Math.floor(next() * (this.palette.length - 1))
-        const dot: Dot = { x, y, r: r * (0.9 + next() * 0.1), shade: next(), keep: next(), stray, cur: 0, next: 0, s: 1 }
+        const dot: Dot = { x, y, r: r * (0.9 + next() * 0.1), shade: next(), keep: next(), stray, cur: 0, next: 0, s: 1, z: 0 }
         dots.push(dot)
         const bucket = grid.get(k)
         if (bucket) bucket.push(dot)
         else grid.set(k, [dot])
       }
     }
+    // A second generator, so adding depth leaves the packing as it was.
+    const deep = rng(seed + 1)
+    for (const d of dots) d.z = deep() * 2 - 1
     this.dots = dots
     this.retarget()
     for (const d of dots) d.cur = d.next
@@ -114,6 +120,13 @@ export class DotField {
   setLens(lens: { x: number; y: number; r: number } | null) {
     this.lens = lens
     this.retarget()
+    this.wake()
+  }
+
+  /** Views the field from the side, in pixels of shift for the nearest dots. */
+  setTilt(x: number, y: number) {
+    if (this.still || (x === this.aim[0] && y === this.aim[1])) return
+    this.aim = [x, y]
     this.wake()
   }
 
@@ -165,19 +178,29 @@ export class DotField {
         busy = true
       }
     }
+    for (const i of [0, 1]) {
+      const gap = this.aim[i] - this.tilt[i]
+      if (Math.abs(gap) < 0.05) this.tilt[i] = this.aim[i]
+      else {
+        this.tilt[i] += gap * (1 - Math.exp(-dt / 110))
+        busy = true
+      }
+    }
     this.draw()
     this.raf = busy ? requestAnimationFrame(this.tick) : 0
   }
 
   private draw() {
-    const { ctx } = this
+    const { ctx, tilt: [tx, ty] } = this
     ctx.clearRect(0, 0, this.w, this.h)
     const paths = this.colours.map(() => new Path2D())
     for (const d of this.dots) {
       const p = paths[d.cur]
       const r = d.r * d.s
-      p.moveTo(d.x + r, d.y)
-      p.arc(d.x, d.y, r, 0, Math.PI * 2)
+      const x = d.x + d.z * tx
+      const y = d.y + d.z * ty
+      p.moveTo(x + r, y)
+      p.arc(x, y, r, 0, Math.PI * 2)
     }
     paths.forEach((p, i) => {
       ctx.fillStyle = this.colours[i]

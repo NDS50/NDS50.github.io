@@ -1,9 +1,12 @@
 import { useEffect, useRef, useState } from 'react'
+import { Change, Examples } from '../components/Explain'
 import { Project } from '../components/Project'
+import { PoseTurn } from '../figures/PoseTurn'
 import { BONES, H, moveJoint, W } from '../lib/body'
 import { DotField, type Classify } from '../lib/dotfield'
 import { useReducedMotion } from '../lib/hooks'
 import { bodyAngles, checkForm, FORM_RULES, type AngleName, type Body, type Joint } from '../lib/pose'
+import { poseChange } from '../lib/why'
 
 type Exercise = keyof typeof FORM_RULES
 
@@ -21,6 +24,13 @@ const EXERCISES: Record<Exercise, { label: string; pinned: Joint[]; body: Body }
     label: 'Handstand push-up', pinned: ['wrist'],
     body: { head: [214, 262], shoulder: [236, 226], elbow: [292, 238], wrist: [270, 296], hip: [262, 150], knee: [222, 92], ankle: [226, 30] },
   },
+}
+
+/** The same exercises held inside every range. */
+const GOOD: Record<Exercise, Body> = {
+  pushup: { head: [89, 135], shoulder: [124, 166], elbow: [178, 194], wrist: [134, 250], hip: [243, 225], knee: [318, 238], ankle: [392, 250] },
+  pullup: { head: [236, 71], shoulder: [232, 110], elbow: [284, 80], wrist: [250, 30], hip: [242, 185], knee: [247, 232], ankle: [240, 279] },
+  handstand: { head: [211, 266], shoulder: [237, 232], elbow: [294, 239], wrist: [270, 296], hip: [240, 152], knee: [217, 85], ankle: [227, 24] },
 }
 
 const PALETTE = [
@@ -135,6 +145,7 @@ export function FitPose() {
           formula and the allowed ranges from the repository, in two dimensions.
         </p>
       }
+      explain={<PoseTurn />}
       limits={
         <>
           <div className="pair">
@@ -187,7 +198,8 @@ export function FitPose() {
             ))}
           </ul>
           <p className="fine">{passed} of {checks.length} rules pass.</p>
-          <button type="button" className="button quiet" onClick={() => choose(exercise)}>Reset pose</button>
+          <Change>{poseChange(checks)}</Change>
+          <Examples items={[{ label: 'A mistake to fix', load: () => choose(exercise) }, { label: 'Good form', load: () => setBody(GOOD[exercise]) }]} />
         </div>
       </div>
     </Project>

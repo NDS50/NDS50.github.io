@@ -26,14 +26,11 @@ export function About() {
           </p>
           <p>
             Most of my work is in Python: MediaPipe and OpenCV for vision, PyTorch and scikit-learn for
-            models, FastAPI to serve them. I build the front end too, usually in React and TypeScript. With a
-            teammate I also made an{' '}
-            <a className="link" href="https://github.com/NDS50/smart-inventory-management">inventory manager</a> in
-            FastAPI and Next.js.
+            models, FastAPI to serve them. I build the front end too, usually in React and TypeScript.
           </p>
           <p>
-            The demos on this page are ports of the original code. Automated tests compare them with the
-            answers the originals give.
+            The demos on this page follow the original code, rule for rule. Automated tests compare them with
+            the answers the originals give.
           </p>
         </div>
         <div className="next">

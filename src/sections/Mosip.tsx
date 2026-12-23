@@ -1,8 +1,11 @@
 import { useMemo, useState } from 'react'
+import { Change, Examples } from '../components/Explain'
 import { Project } from '../components/Project'
 import { Range } from '../components/Range'
+import { IdSteps } from '../figures/IdSteps'
 import { rng } from '../lib/quantum'
 import { verify } from '../lib/verify'
+import { verifyChange } from '../lib/why'
 
 const CARD = { name: 'Meera Kulkarni', dob: '27-09-2001', address: '14 Lake Road, Pune 411004' }
 type Field = keyof typeof CARD
@@ -18,6 +21,10 @@ function misread(text: string, smudge: number, seed: number) {
   const next = rng(seed)
   return [...text].map((ch) => (next() < smudge * 0.75 && CONFUSED[ch] ? CONFUSED[ch] : ch)).join('')
 }
+
+const RIGHT: Record<Field, string> = { name: 'Meera Kulkarni', dob: '2001-09-27', address: 'Pune 411004, 14 Lake Road' }
+/** A different person holding the same card. */
+const OTHER: Record<Field, string> = { name: 'Rohan Deshmukh', dob: '1998-03-12', address: '14 Lake Road, Pune 411004' }
 
 const OUTCOME = { PASS: 'Match', WARN: 'Needs a check', FAIL: 'No match' }
 
@@ -40,12 +47,17 @@ const FACE = (() => {
 
 export function Mosip() {
   const [smudge, setSmudge] = useState(20)
-  const [typed, setTyped] = useState<Record<Field, string>>({ name: 'Meera Kulkarni', dob: '2001-09-27', address: 'Pune 411004, 14 Lake Road' })
+  const [typed, setTyped] = useState(RIGHT)
   const read = useMemo(
     () => Object.fromEntries(FIELDS.map((f, i) => [f, misread(CARD[f], smudge / 100, 31 + i)])) as Record<Field, string>,
     [smudge],
   )
-  const { fields, average, verdict } = verify(read, typed)
+  const result = verify(read, typed)
+  const { fields, average, verdict } = result
+  const load = (s: number, t: Record<Field, string>) => () => {
+    setSmudge(s)
+    setTyped(t)
+  }
 
   return (
     <Project
@@ -59,6 +71,7 @@ export function Mosip() {
           and addresses with the words in any order. An average of 90 passes, and 70 asks for a check.
         </p>
       }
+      explain={<IdSteps card={CARD} read={read} typed={typed} labels={LABEL} result={result} />}
       limits={
         <p>
           The text reader is too large to run on this page, so the demo imitates its mistakes by swapping
@@ -98,6 +111,12 @@ export function Mosip() {
           <p className="verdict" role="status" data-verdict={verdict}>
             {OUTCOME[verdict]}, {Math.round(average)} of 100
           </p>
+          <Change>{verifyChange(result)}</Change>
+          <Examples items={[
+            { label: 'Clean card', load: load(0, RIGHT) },
+            { label: 'Heavy smudge', load: load(75, RIGHT) },
+            { label: 'Someone else', load: load(0, OTHER) },
+          ]} />
         </div>
       </div>
     </Project>

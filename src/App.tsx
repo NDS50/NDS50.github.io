@@ -7,6 +7,7 @@ import { Index } from './sections/Index'
 import { Mosip } from './sections/Mosip'
 import { Plant } from './sections/Plant'
 import { Quantum } from './sections/Quantum'
+import { Stock } from './sections/Stock'
 
 export function App() {
   return (
@@ -35,7 +36,9 @@ export function App() {
         <Quantum />
         <div className="t-coral"><Seam to="#b9cf82" seed={5} /></div>
         <Plant />
-        <div className="t-moss"><Seam to="#f1f4ea" seed={6} /></div>
+        <div className="t-moss"><Seam to="#cdc3ee" seed={8} /></div>
+        <Stock />
+        <div className="t-lilac"><Seam to="#f1f4ea" seed={6} /></div>
         <About />
       </main>
       <Seam to="#123b33" seed={7} />

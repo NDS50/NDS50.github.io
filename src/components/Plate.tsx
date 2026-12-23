@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react'
 import { classifyFrom, DotField, type Palette } from '../lib/dotfield'
-import { useReducedMotion } from '../lib/hooks'
+import { useReducedMotion, useScroll } from '../lib/hooks'
 
 type Props = {
   draw: (ctx: CanvasRenderingContext2D, w: number, h: number) => void
@@ -11,12 +11,14 @@ type Props = {
   settleMs?: number
   dot: (w: number) => [min: number, max: number]
   lens?: boolean
+  /** Gives dots depth, so the figure comes apart as the page scrolls past it. */
+  deep?: boolean
   seed?: number
   className?: string
 }
 
 /** A still figure hidden in dots. Decorative to assistive tech: the same words are in the page. */
-export function Plate({ draw, palette, noise, from, settleMs = 1600, dot, lens, seed = 1, className }: Props) {
+export function Plate({ draw, palette, noise, from, settleMs = 1600, dot, lens, deep, seed = 1, className }: Props) {
   const ref = useRef<HTMLCanvasElement>(null)
   const field = useRef<DotField | null>(null)
   const still = useReducedMotion()
@@ -54,6 +56,13 @@ export function Plate({ draw, palette, noise, from, settleMs = 1600, dot, lens, 
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [still])
 
+  const lean = useRef(0)
+  useScroll(ref, (box) => {
+    if (!deep) return
+    const past = Math.max(0, Math.min(1, -box.top / box.height))
+    field.current?.setTilt(lean.current + past * box.width * 0.16, past * box.height * 0.3)
+  })
+
   const mounted = useRef(false)
   useEffect(() => {
     if (mounted.current) field.current?.rampNoise(noise, 350)
@@ -62,7 +71,17 @@ export function Plate({ draw, palette, noise, from, settleMs = 1600, dot, lens, 
 
   const aim = (e: React.PointerEvent<HTMLCanvasElement>) => {
     const b = e.currentTarget.getBoundingClientRect()
+    if (deep && e.pointerType === 'mouse') {
+      lean.current = ((e.clientX - b.left) / b.width - 0.5) * 16
+      if (b.top >= 0) field.current?.setTilt(lean.current, 0)
+    }
     field.current?.setLens({ x: e.clientX - b.left, y: e.clientY - b.top, r: Math.min(120, b.width * 0.16) })
+  }
+
+  const leave = () => {
+    field.current?.setLens(null)
+    lean.current = 0
+    if (deep && ref.current!.getBoundingClientRect().top >= 0) field.current?.setTilt(0, 0)
   }
 
   return (
@@ -71,7 +90,7 @@ export function Plate({ draw, palette, noise, from, settleMs = 1600, dot, lens, 
       className={className}
       aria-hidden="true"
       onPointerMove={lens ? aim : undefined}
-      onPointerLeave={lens ? () => field.current?.setLens(null) : undefined}
+      onPointerLeave={lens ? leave : undefined}
     />
   )
 }
