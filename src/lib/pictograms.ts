@@ -1,11 +1,6 @@
-import { useState } from 'react'
-import { Plate } from '../components/Plate'
-import { useSeen } from '../lib/hooks'
-import { PLATE } from '../lib/palette'
-
+/** The six projects, each with a pictogram drawn on a 100-unit square. */
 type Draw = (ctx: CanvasRenderingContext2D, w: number, h: number) => void
 
-/** Pictograms are drawn on a 100-unit square. */
 const on100 = (fn: (c: CanvasRenderingContext2D) => void): Draw => (ctx, w) => {
   ctx.scale(w / 100, w / 100)
   ctx.fillStyle = ctx.strokeStyle = '#f00'
@@ -25,7 +20,7 @@ const disc = (c: CanvasRenderingContext2D, x: number, y: number, r: number) => {
   c.fill()
 }
 
-const ITEMS: { id: string; name: string; does: string; draw: Draw }[] = [
+export const ITEMS: { id: string; name: string; does: string; draw: Draw }[] = [
   {
     id: 'fitpose', name: 'FitPoseAI', does: 'Checks exercise form from video',
     draw: on100((c) => {
@@ -92,32 +87,3 @@ const ITEMS: { id: string; name: string; does: string; draw: Draw }[] = [
     }),
   },
 ]
-
-function IndexPlate({ item, seed }: { item: (typeof ITEMS)[number]; seed: number }) {
-  const [near, setNear] = useState(false)
-  const [ref, seen] = useSeen<HTMLLIElement>(0.5)
-  return (
-    <li ref={ref}>
-      <a
-        href={`#${item.id}`}
-        onPointerEnter={() => setNear(true)} onPointerLeave={() => setNear(false)}
-        onFocus={() => setNear(true)} onBlur={() => setNear(false)}
-      >
-        <Plate draw={item.draw} palette={PLATE} noise={near ? 0 : seen ? 0.07 : 0.9} dot={(w) => [w / 130, w / 44]} seed={seed} />
-        <strong>{item.name}</strong>
-        <span>{item.does}</span>
-      </a>
-    </li>
-  )
-}
-
-export function Index() {
-  return (
-    <section id="projects" className="index" aria-labelledby="projects-h">
-      <div className="wrap">
-        <h2 id="projects-h">Six projects you can test here</h2>
-        <ul>{ITEMS.map((item, i) => <IndexPlate key={item.id} item={item} seed={i + 21} />)}</ul>
-      </div>
-    </section>
-  )
-}

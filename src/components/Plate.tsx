@@ -24,6 +24,7 @@ export function Plate({ draw, palette, noise, from, settleMs = 1600, dot, lens, 
   const still = useReducedMotion()
   const latest = useRef(noise)
   latest.current = noise
+  const shown = useRef(draw)
 
   useEffect(() => {
     const canvas = ref.current!
@@ -39,7 +40,7 @@ export function Plate({ draw, palette, noise, from, settleMs = 1600, dot, lens, 
       width = w
       const [min, max] = dot(w)
       f.setNoise(first && from !== undefined && !still ? from : latest.current)
-      f.layout(w, h, min, max, seed, classifyFrom(w, h, (c) => draw(c, w, h)), true)
+      f.layout(w, h, min, max, seed, classifyFrom(w, h, (c) => shown.current(c, w, h)), true)
       if (first && from !== undefined) f.rampNoise(latest.current, settleMs)
       first = false
     }
@@ -52,9 +53,17 @@ export function Plate({ draw, palette, noise, from, settleMs = 1600, dot, lens, 
       ro.disconnect()
       f.destroy()
     }
-    // The drawing, palette and dot sizes are constants at every call site.
+    // The palette and dot sizes are constants at every call site.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [still])
+
+  // A new drawing recolours the dots that are already there.
+  useEffect(() => {
+    if (shown.current === draw) return
+    shown.current = draw
+    const { clientWidth: w, clientHeight: h } = ref.current!
+    if (w) field.current?.setClassify(classifyFrom(w, h, (c) => draw(c, w, h)))
+  }, [draw])
 
   const lean = useRef(0)
   useScroll(ref, (box) => {

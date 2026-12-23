@@ -1,11 +1,15 @@
 import { useEffect, useRef, useState } from 'react'
 import { Change, Examples } from '../components/Explain'
+import { LiveCode } from '../components/LiveCode'
 import { Project } from '../components/Project'
+import { Story, type Scene } from '../components/Story'
 import { PoseTurn } from '../figures/PoseTurn'
 import { BONES, H, moveJoint, W } from '../lib/body'
 import { DotField, type Classify } from '../lib/dotfield'
 import { useReducedMotion } from '../lib/hooks'
 import { bodyAngles, checkForm, FORM_RULES, type AngleName, type Body, type Joint } from '../lib/pose'
+import { LOW, PINNED, pushup, sag } from '../lib/rep'
+import { lerp, seg } from '../lib/story'
 import { poseChange } from '../lib/why'
 
 type Exercise = keyof typeof FORM_RULES
@@ -13,7 +17,7 @@ type Exercise = keyof typeof FORM_RULES
 /** Each starts with one mistake, so there is something to fix. */
 const EXERCISES: Record<Exercise, { label: string; pinned: Joint[]; body: Body }> = {
   pushup: {
-    label: 'Push-up', pinned: ['wrist', 'ankle'],
+    label: 'Push-up', pinned: PINNED,
     body: { head: [92, 138], shoulder: [130, 165], elbow: [182, 197], wrist: [134, 250], hip: [242, 236], knee: [318, 236], ankle: [392, 250] },
   },
   pullup: {
@@ -28,7 +32,7 @@ const EXERCISES: Record<Exercise, { label: string; pinned: Joint[]; body: Body }
 
 /** The same exercises held inside every range. */
 const GOOD: Record<Exercise, Body> = {
-  pushup: { head: [89, 135], shoulder: [124, 166], elbow: [178, 194], wrist: [134, 250], hip: [243, 225], knee: [318, 238], ankle: [392, 250] },
+  pushup: LOW,
   pullup: { head: [236, 71], shoulder: [232, 110], elbow: [284, 80], wrist: [250, 30], hip: [242, 185], knee: [247, 232], ankle: [240, 279] },
   handstand: { head: [211, 266], shoulder: [237, 232], elbow: [294, 239], wrist: [270, 296], hip: [240, 152], knee: [217, 85], ankle: [227, 24] },
 }
@@ -42,12 +46,14 @@ const DRAGGABLE: Joint[] = ['shoulder', 'elbow', 'hip', 'knee']
 const CENTRE: Record<AngleName, Joint> = { Elbow: 'elbow', Shoulder: 'shoulder', Trunk: 'hip', Knee: 'knee' }
 const THICK = [0, 10, 9, 17, 13, 10]
 
-function classifyBody(body: Body, wrong: Set<Joint>, scale: number): Classify {
+const ENDS: Record<AngleName, [Joint, Joint]> = { Elbow: ['shoulder', 'wrist'], Shoulder: ['elbow', 'hip'], Trunk: ['shoulder', 'knee'], Knee: ['hip', 'ankle'] }
+
+function classifyBody(body: Body, wrong: Joint[], { x: left, y: top, k }: { x: number; y: number; k: number }): Classify {
   const bones = BONES.map(([p, q], i) => ({ a: body[p], b: body[q], r: THICK[i] })).slice(1)
-  const bad = [...wrong].map((j) => body[j])
+  const bad = wrong.map((j) => body[j])
   return (px, py) => {
-    const x = px / scale
-    const y = py / scale
+    const x = (px - left) / k
+    const y = (py - top) / k
     for (const [bx, by] of bad) if ((x - bx) ** 2 + (y - by) ** 2 < 23 ** 2) return 2
     if ((x - body.head[0]) ** 2 + (y - body.head[1]) ** 2 < 21 ** 2) return 1
     for (const { a, b, r } of bones) {
@@ -58,6 +64,115 @@ function classifyBody(body: Body, wrong: Set<Joint>, scale: number): Classify {
     }
     return 0
   }
+}
+
+/** The arc and the number at one joint. `k` runs from 0, not drawn, to 1. */
+function Angle({ body, name, k, good }: { body: Body; name: AngleName; k: number; good?: boolean }) {
+  const [cx, cy] = body[CENTRE[name]]
+  const [p, q] = ENDS[name].map((j) => Math.atan2(body[j][1] - cy, body[j][0] - cx))
+  let sweep = q - p
+  if (sweep > Math.PI) sweep -= Math.PI * 2
+  if (sweep < -Math.PI) sweep += Math.PI * 2
+  const end = p + sweep * k
+  const mid = p + sweep / 2
+  const R = 27
+  return (
+    <g className="angle" data-good={good} opacity={Math.min(1, k * 3)}>
+      <path d={`M${cx + R * Math.cos(p)} ${cy + R * Math.sin(p)}A${R} ${R} 0 0 ${sweep > 0 ? 1 : 0} ${cx + R * Math.cos(end)} ${cy + R * Math.sin(end)}`} />
+      <text x={cx + 48 * Math.cos(mid)} y={cy + 44 * Math.sin(mid)}>{Math.round(bodyAngles(body)[name])}°</text>
+    </g>
+  )
+}
+
+/** The figure in dots, across the whole stage, with what the project measures drawn over it. */
+function PoseStage({ scene: { t, hands, grab }, body: mine, rules, seed, drag }: {
+  scene: Scene; body: Body; seed: (body: Body) => void; rules: ReturnType<typeof checkForm>['checks']
+  drag: (joint: Joint, take: () => void, place: (e: React.PointerEvent) => [number, number]) => object
+}) {
+  const canvas = useRef<HTMLCanvasElement>(null)
+  const frame = useRef<HTMLDivElement>(null)
+  const field = useRef<DotField | null>(null)
+  const still = useReducedMotion()
+
+  const down = seg(t, 1.2, 2)
+  const drop = seg(t, 2.35, 2.95)
+  const body = hands ? mine : drop ? sag(EXERCISES.pushup.body, drop) : pushup(down)
+  const checks = hands ? rules : checkForm(bodyAngles(body), FORM_RULES.pushup).checks
+  const judging = hands || t > 2.25
+  const wrong = judging ? checks.filter((c) => !c.ok).map((c) => CENTRE[c.name]) : []
+  const noise = lerp(0.62, 0, seg(t, 0.15, 0.9))
+
+  const show = useRef<(w: DOMRect, b: DOMRect) => Classify>(null!)
+  show.current = (w, b) => classifyBody(body, wrong, { x: b.left - w.left, y: b.top - w.top, k: b.width / W })
+  const latest = useRef(noise)
+  latest.current = noise
+  const boxes = () => [canvas.current!.getBoundingClientRect(), frame.current!.getBoundingClientRect()] as const
+
+  useEffect(() => {
+    const el = canvas.current!
+    const f = new DotField(el, PALETTE, still)
+    field.current = f
+    let size = ''
+    const ro = new ResizeObserver(() => {
+      const [w, b] = boxes()
+      const now = `${Math.round(w.width)},${Math.round(b.width)}`
+      if (!w.width || now === size) return
+      size = now
+      const k = Math.min(1.75, b.width / W)
+      f.setNoise(latest.current)
+      f.layout(w.width, w.height, Math.max(1.6, 2.1 * k), Math.max(3.4, 4.6 * k), 5, show.current(w, b))
+    })
+    ro.observe(el)
+    return () => {
+      ro.disconnect()
+      f.destroy()
+    }
+  }, [still])
+
+  const pose = JSON.stringify([body, wrong])
+  useEffect(() => {
+    if (canvas.current!.clientWidth) field.current?.show(show.current(...boxes()), noise)
+  }, [pose, noise])
+
+  const place = (e: React.PointerEvent): [number, number] => {
+    const b = frame.current!.getBoundingClientRect()
+    return [((e.clientX - b.left) / b.width) * W, ((e.clientY - b.top) / b.height) * H]
+  }
+  /** Carries on from wherever scrolling had put the body. */
+  const take = () => {
+    if (hands) return
+    seed(body)
+    grab()
+  }
+  const found = hands ? 1 : seg(t, 0.55, 1.05)
+  const joints = Object.keys(body) as Joint[]
+
+  return (
+    <>
+      <canvas ref={canvas} className="pose-field" aria-hidden="true" />
+      <div className="pose-box" ref={frame}>
+        <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`A person exercising. ${checks.map((c) => `${c.name} ${Math.round(c.value)} degrees`).join(', ')}.`}>
+          {BONES.slice(1).map(([p, q], i) => {
+            const k = seg(found * 8, i + 1, i + 3)
+            return k > 0 && <path key={p + q} className="bone" d={`M${body[p]}L${lerp(body[p][0], body[q][0], k)} ${lerp(body[p][1], body[q][1], k)}`} />
+          })}
+          {checks.map((c, i) => {
+            const k = hands ? 1 : seg(t, 1.05 + i * 0.12, 1.4 + i * 0.12)
+            return k > 0 && <Angle key={c.name} body={body} name={c.name} k={k} good={judging ? c.ok : undefined} />
+          })}
+          {joints.map((j, i) => <circle key={j} className="point" cx={body[j][0]} cy={body[j][1]} r={5.2 * seg(found * 8, i, i + 1)} />)}
+        </svg>
+        {found > 0.75 && DRAGGABLE.map((j) => (
+          <button
+            key={j} type="button" className="joint"
+            style={{ left: `${(body[j][0] / W) * 100}%`, top: `${(body[j][1] / H) * 100}%` }}
+            aria-label={`Move the ${j}. Use the arrow keys.`}
+            {...drag(j, take, place)}
+          />
+        ))}
+      </div>
+    </>
+  )
 }
 
 /** 100 dots, filled to a rounded percentage. */
@@ -77,75 +192,39 @@ function Hundred({ value, label }: { value: number; label: string }) {
 export function FitPose() {
   const [exercise, setExercise] = useState<Exercise>('pushup')
   const [body, setBody] = useState(EXERCISES.pushup.body)
-  const canvas = useRef<HTMLCanvasElement>(null)
-  const field = useRef<DotField | null>(null)
-  const still = useReducedMotion()
   const { pinned } = EXERCISES[exercise]
   const { checks, passed, correct } = checkForm(bodyAngles(body), FORM_RULES[exercise])
-  const wrong = checks.filter((c) => !c.ok)
-  const worst = wrong[0]
-
-  const classify = (w: number) => classifyBody(body, new Set(wrong.map((c) => CENTRE[c.name])), w / W)
-  const latest = useRef(classify)
-  latest.current = classify
-
-  useEffect(() => {
-    const el = canvas.current!
-    const f = new DotField(el, PALETTE, still)
-    field.current = f
-    let width = 0
-    const ro = new ResizeObserver(() => {
-      if (!el.clientWidth || el.clientWidth === width) return
-      width = el.clientWidth
-      const k = width / W
-      f.layout(width, el.clientHeight, Math.max(1.6, 2.1 * k), Math.max(3.4, 4.6 * k), 5, latest.current(width))
-    })
-    ro.observe(el)
-    return () => {
-      ro.disconnect()
-      f.destroy()
-    }
-  }, [still])
-
-  useEffect(() => {
-    if (canvas.current) field.current?.setClassify(latest.current(canvas.current.clientWidth))
-  }, [body, exercise])
+  const worst = checks.find((c) => !c.ok)
 
   const choose = (e: Exercise) => {
     setExercise(e)
     setBody(EXERCISES[e].body)
   }
-  const drag = (joint: Joint) => ({
-    onPointerDown: (e: React.PointerEvent<HTMLButtonElement>) => e.currentTarget.setPointerCapture(e.pointerId),
+  const drag = (joint: Joint, take: () => void, place: (e: React.PointerEvent) => [number, number]) => ({
+    onPointerDown: (e: React.PointerEvent<HTMLButtonElement>) => {
+      e.currentTarget.setPointerCapture(e.pointerId)
+      take()
+    },
     onPointerMove: (e: React.PointerEvent<HTMLButtonElement>) => {
-      if (!e.currentTarget.hasPointerCapture(e.pointerId)) return
-      const b = canvas.current!.getBoundingClientRect()
-      const k = W / b.width
-      const x = (e.clientX - b.left) * k
-      const y = (e.clientY - b.top) * k
-      setBody((prev) => moveJoint(prev, joint, [x, y], pinned))
+      if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+        const to = place(e)
+        setBody((prev) => moveJoint(prev, joint, to, pinned))
+      }
     },
     onKeyDown: (e: React.KeyboardEvent) => {
       const step = ({ ArrowLeft: [-5, 0], ArrowRight: [5, 0], ArrowUp: [0, -5], ArrowDown: [0, 5] } as Record<string, number[]>)[e.key]
       if (!step) return
       e.preventDefault()
+      take()
       setBody((prev) => moveJoint(prev, joint, [prev[joint][0] + step[0], prev[joint][1] + step[1]], pinned))
     },
   })
+  const round = (n: number) => Math.round(n)
 
   return (
     <Project
       id="fitpose" name="FitPoseAI" tone="t-mustard" repo="FitPoseAI"
-      lead="Watches someone exercise and says whether their form is right. This one has a mistake in it. Drag a joint to fix it."
       stack="Python, MediaPipe, OpenCV, scikit-learn, PyTorch, Streamlit. Made for the AesCode Nexus 2026 hackathon as team Synthexis."
-      how={
-        <p>
-          MediaPipe finds 33 points on the body in each video frame. From those I compute 161 features,
-          including 12 joint angles, and a classifier decides if the form holds. The demo uses the angle
-          formula and the allowed ranges from the repository, in two dimensions.
-        </p>
-      }
-      explain={<PoseTurn />}
       limits={
         <>
           <div className="pair">
@@ -158,20 +237,19 @@ export function FitPose() {
           </p>
         </>
       }
-    >
-      <div className="demo pose">
-        <div className="pose-stage">
-          <canvas ref={canvas} aria-hidden="true" />
-          {DRAGGABLE.map((j) => (
-            <button
-              key={j} type="button" className="joint"
-              style={{ left: `${(body[j][0] / W) * 100}%`, top: `${(body[j][1] / H) * 100}%` }}
-              aria-label={`Move the ${j}. Use the arrow keys.`}
-              {...drag(j)}
-            />
-          ))}
-        </div>
-        <div className="panel">
+      story={
+        <Story
+          id="fitpose" name="FitPoseAI" layout="bleed"
+          lead="Watches someone exercise and says whether their form is right."
+          stage={(scene) => <PoseStage scene={scene} body={body} rules={checks} drag={drag} seed={(b) => { setExercise('pushup'); setBody(b) }} />}
+          reset={() => choose('pushup')}
+          goal={{ ask: 'The hips are too low. Drag a white joint until every rule passes.', done: correct, learned: 'Every angle is in range, so this frame would be labelled correct.' }}
+          steps={[
+            { title: 'Find the body', text: <p>To a computer, a video frame is only coloured dots. MediaPipe looks through them and finds 33 points on the body.</p> },
+            { title: 'Measure the joints', text: <p>Three points make an angle. As the body goes down, watch the elbow close. The project works out 12 joint angles this way, among 161 features for each frame.</p> },
+            { title: 'Check the rules', text: <p>Now the hips drop. The trunk leaves its allowed range, and one broken rule is enough to fail the frame. A classifier learns from frames labelled like this.</p> },
+          ]}
+        >
           <fieldset className="choices">
             <legend>Exercise</legend>
             {(Object.keys(EXERCISES) as Exercise[]).map((e) => (
@@ -182,13 +260,13 @@ export function FitPose() {
             ))}
           </fieldset>
           <p className="verdict" role="status" data-good={correct}>
-            {correct ? 'Good form' : `Check the ${worst.name.toLowerCase()}`}
+            {worst ? `Check the ${worst.name.toLowerCase()}` : 'Good form'}
           </p>
           <ul className="angles">
             {checks.map((c) => (
               <li key={c.name} data-good={c.ok}>
                 <span>{c.name}</span>
-                <b>{Math.round(c.value)}°</b>
+                <b>{round(c.value)}°</b>
                 <span className="track" aria-hidden="true">
                   <i className="zone" style={{ left: `${c.min / 1.8}%`, right: `${100 - c.max / 1.8}%` }} />
                   <i className="mark" style={{ left: `${c.value / 1.8}%` }} />
@@ -197,11 +275,19 @@ export function FitPose() {
               </li>
             ))}
           </ul>
-          <p className="fine">{passed} of {checks.length} rules pass.</p>
           <Change>{poseChange(checks)}</Change>
           <Examples items={[{ label: 'A mistake to fix', load: () => choose(exercise) }, { label: 'Good form', load: () => setBody(GOOD[exercise]) }]} />
-        </div>
-      </div>
+          <LiveCode repo="FitPoseAI" file="src/form_labeller.py" lines={[
+            { code: 'for angle_name, (lo, hi) in rules.items():', live: `${passed} of ${checks.length} pass` },
+            { code: '    val = angles.get(angle_name)', live: worst && `${worst.name} ${round(worst.value)}` },
+            { code: '    if val is not None and not (lo <= val <= hi):', live: worst && `not ${worst.min} to ${worst.max}` },
+            { code: '        return LABEL_INCORRECT', ran: !correct },
+            { code: 'return LABEL_CORRECT', ran: correct },
+          ]} />
+        </Story>
+      }
+    >
+      <PoseTurn />
     </Project>
   )
 }

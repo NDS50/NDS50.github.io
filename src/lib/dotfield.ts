@@ -5,7 +5,7 @@ import { rng } from './quantum'
 export type Classify = (x: number, y: number) => number
 export type Palette = string[][] // palette[class] = shades; class 0 is the ground
 
-type Dot = {
+export type Dot = {
   x: number; y: number; r: number
   shade: number // 0..1, picks a shade inside a class
   keep: number // noise level above which this dot turns random
@@ -18,81 +18,93 @@ type Dot = {
 const SHRINK = 1 / 90
 const GROW = 1 / 170
 
+/** Packs dots from large to small. With `edges`, dots do not straddle the figure's outline. */
+export function pack(w: number, h: number, rMin: number, rMax: number, seed: number, classes: number, classify: Classify, edges = false): Dot[] {
+  const next = rng(seed)
+  const cell = rMax * 2
+  const cols = Math.ceil(w / cell) + 3
+  const grid = new Map<number, Dot[]>()
+  const key = (x: number, y: number) => (Math.floor(y / cell) + 1) * cols + Math.floor(x / cell) + 1
+  const dots: Dot[] = []
+  const tiers = 6
+  for (let t = 0; t < tiers; t++) {
+    const r = rMax + ((rMin - rMax) * t) / (tiers - 1)
+    const tries = Math.round(((w * h) / (r * r)) * (0.35 + t * 0.16))
+    for (let n = 0; n < tries; n++) {
+      const x = next() * w
+      const y = next() * h
+      const k = key(x, y)
+      let free = true
+      for (let dy = -1; dy <= 1 && free; dy++)
+        for (let dx = -1; dx <= 1 && free; dx++)
+          for (const d of grid.get(k + dy * cols + dx) ?? [])
+            if ((d.x - x) ** 2 + (d.y - y) ** 2 < (d.r + r + 0.8) ** 2) {
+              free = false
+              break
+            }
+      if (!free) continue
+      if (edges) {
+        const c = classify(x, y)
+        const q = r * 0.75
+        if (classify(x + q, y) !== c || classify(x - q, y) !== c || classify(x, y + q) !== c || classify(x, y - q) !== c)
+          continue
+      }
+      const stray = next() < 0.6 ? 0 : 1 + Math.floor(next() * (classes - 1))
+      const dot: Dot = { x, y, r: r * (0.9 + next() * 0.1), shade: next(), keep: next(), stray, cur: 0, next: 0, s: 1, z: 0 }
+      dots.push(dot)
+      const bucket = grid.get(k)
+      if (bucket) bucket.push(dot)
+      else grid.set(k, [dot])
+    }
+  }
+  // A second generator, so adding depth leaves the packing as it was.
+  const deep = rng(seed + 1)
+  for (const d of dots) d.z = deep() * 2 - 1
+  return dots
+}
+
 export class DotField {
-  private ctx: CanvasRenderingContext2D
-  private dots: Dot[] = []
-  private colours: string[]
-  private offsets: number[] = []
+  protected ctx: CanvasRenderingContext2D
+  protected dots: Dot[] = []
+  protected colours: string[]
+  protected offsets: number[] = []
   private raf = 0
   private last = 0
-  private w = 0
-  private h = 0
-  private classify: Classify = () => 0
-  private noise = 0
-  private lens: { x: number; y: number; r: number } | null = null
-  private tilt = [0, 0]
+  protected w = 0
+  protected h = 0
+  protected classify: Classify = () => 0
+  protected noise = 0
+  protected lens: { x: number; y: number; r: number } | null = null
+  protected tilt = [0, 0]
   private aim = [0, 0]
   private ramp: { from: number; to: number; start: number; ms: number } | null = null
 
-  constructor(private canvas: HTMLCanvasElement, private palette: Palette, private still: boolean) {
+  constructor(protected canvas: HTMLCanvasElement, protected palette: Palette, protected still: boolean) {
     this.ctx = canvas.getContext('2d')!
     this.colours = palette.flat()
     palette.reduce((n, p) => (this.offsets.push(n), n + p.length), 0)
   }
 
-  /** Packs dots from large to small. With `edges`, dots do not straddle the figure's outline. */
   layout(w: number, h: number, rMin: number, rMax: number, seed: number, classify: Classify, edges = false) {
+    this.size(w, h)
+    this.classify = classify
+    this.dots = pack(w, h, rMin, rMax, seed, this.palette.length, classify, edges)
+    this.settle()
+  }
+
+  protected size(w: number, h: number) {
     const dpr = Math.min(window.devicePixelRatio || 1, 2)
     this.w = w
     this.h = h
     this.canvas.width = Math.round(w * dpr)
     this.canvas.height = Math.round(h * dpr)
     this.ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
-    this.classify = classify
+  }
 
-    const next = rng(seed)
-    const cell = rMax * 2
-    const cols = Math.ceil(w / cell) + 3
-    const grid = new Map<number, Dot[]>()
-    const key = (x: number, y: number) => (Math.floor(y / cell) + 1) * cols + Math.floor(x / cell) + 1
-    const dots: Dot[] = []
-    const tiers = 6
-    for (let t = 0; t < tiers; t++) {
-      const r = rMax + ((rMin - rMax) * t) / (tiers - 1)
-      const tries = Math.round(((w * h) / (r * r)) * (0.35 + t * 0.16))
-      for (let n = 0; n < tries; n++) {
-        const x = next() * w
-        const y = next() * h
-        const k = key(x, y)
-        let free = true
-        for (let dy = -1; dy <= 1 && free; dy++)
-          for (let dx = -1; dx <= 1 && free; dx++)
-            for (const d of grid.get(k + dy * cols + dx) ?? [])
-              if ((d.x - x) ** 2 + (d.y - y) ** 2 < (d.r + r + 0.8) ** 2) {
-                free = false
-                break
-              }
-        if (!free) continue
-        if (edges) {
-          const c = classify(x, y)
-          const q = r * 0.75
-          if (classify(x + q, y) !== c || classify(x - q, y) !== c || classify(x, y + q) !== c || classify(x, y - q) !== c)
-            continue
-        }
-        const stray = next() < 0.6 ? 0 : 1 + Math.floor(next() * (this.palette.length - 1))
-        const dot: Dot = { x, y, r: r * (0.9 + next() * 0.1), shade: next(), keep: next(), stray, cur: 0, next: 0, s: 1, z: 0 }
-        dots.push(dot)
-        const bucket = grid.get(k)
-        if (bucket) bucket.push(dot)
-        else grid.set(k, [dot])
-      }
-    }
-    // A second generator, so adding depth leaves the packing as it was.
-    const deep = rng(seed + 1)
-    for (const d of dots) d.z = deep() * 2 - 1
-    this.dots = dots
+  /** Shows every dot in its final colour at once. */
+  protected settle() {
     this.retarget()
-    for (const d of dots) d.cur = d.next
+    for (const d of this.dots) d.cur = d.next
     this.draw()
   }
 
@@ -100,6 +112,13 @@ export class DotField {
     this.classify = fn
     this.retarget()
     this.wake()
+  }
+
+  /** A new figure and noise level together. */
+  show(fn: Classify, noise: number) {
+    this.ramp = null
+    this.noise = noise
+    this.setClassify(fn)
   }
 
   setNoise(n: number) {
@@ -136,7 +155,7 @@ export class DotField {
     this.dots = []
   }
 
-  private retarget() {
+  protected retarget() {
     const { noise, lens } = this
     for (const d of this.dots) {
       const clear = lens !== null && (d.x - lens.x) ** 2 + (d.y - lens.y) ** 2 < lens.r ** 2
@@ -145,7 +164,7 @@ export class DotField {
     }
   }
 
-  private wake() {
+  protected wake() {
     if (this.still) {
       for (const d of this.dots) d.cur = d.next
       this.draw()
@@ -190,7 +209,7 @@ export class DotField {
     this.raf = busy ? requestAnimationFrame(this.tick) : 0
   }
 
-  private draw() {
+  protected draw() {
     const { ctx, tilt: [tx, ty] } = this
     ctx.clearRect(0, 0, this.w, this.h)
     const paths = this.colours.map(() => new Path2D())

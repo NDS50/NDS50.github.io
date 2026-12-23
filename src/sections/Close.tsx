@@ -1,5 +1,8 @@
+import { useMemo, useState } from 'react'
 import { Plate } from '../components/Plate'
+import { useSolved } from '../lib/goals'
 import { useSeen } from '../lib/hooks'
+import { ITEMS } from '../lib/pictograms'
 import { drawWords } from '../lib/words'
 
 const NEXT = [
@@ -12,11 +15,17 @@ const HELLO = [
   ['#e9efb4', '#d9e37f', '#f3c85a'],
 ]
 
-const drawHello = drawWords(['SAY HELLO'], ['SAY', 'HELLO'])
+const FIRST = 'SAY HELLO'
+/** On a narrow plate the words stack, and one long word is cut in two. */
+const stack = (s: string) => {
+  const words = s.split(' ').filter(Boolean)
+  if (words.length === 1 && s.length > 6) return [s.slice(0, Math.ceil(s.length / 2)), s.slice(Math.ceil(s.length / 2))]
+  return words.length > 2 ? [words[0], words.slice(1).join(' ')] : words
+}
 
 export function About() {
   return (
-    <section className="about" id="about" aria-labelledby="about-h">
+    <section className="about" id="about" aria-labelledby="about-h" tabIndex={-1}>
       <div className="wrap">
         <h2 id="about-h">About me</h2>
         <div className="about-text">
@@ -47,18 +56,35 @@ export function About() {
 
 export function Contact() {
   const [ref, seen] = useSeen<HTMLElement>(0.5)
+  const [text, setText] = useState(FIRST)
+  const solved = useSolved()
+  const next = ITEMS.find((i) => !solved.includes(i.id))
+  const draw = useMemo(() => {
+    const word = text.trim().toUpperCase() || FIRST
+    return drawWords([word], stack(word))
+  }, [text])
   return (
-    <footer className="contact" id="contact" ref={ref}>
-      <Plate className="hello" draw={drawHello} palette={HELLO} noise={seen ? 0.06 : 1} lens seed={77}
+    <footer className="contact" id="contact" ref={ref} tabIndex={-1}>
+      <Plate className="hello" draw={draw} palette={HELLO} noise={seen ? 0.06 : 1} lens seed={77}
         dot={(w) => (w < 720 ? [1.3, 3.6] : [2.2, 8])} />
       <div className="wrap">
         <h2>Say hello</h2>
-        <p className="lead">Hiring, collaborating, or curious how something works? Message me.</p>
-        <p className="actions">
-          <a className="button" href="https://www.linkedin.com/in/naushad-siddiqui-nds50">Message me on LinkedIn</a>
-          <a className="link" href="https://github.com/NDS50">See my GitHub</a>
-          <a className="link" href="https://nds50.github.io/marble-run/">See these projects as a marble run</a>
-        </p>
+        <div className="contact-text">
+          <p className="lead">Hiring, collaborating, or curious how something works? Message me.</p>
+          <p className="actions">
+            <a className="button" href="https://www.linkedin.com/in/naushad-siddiqui-nds50">Message me on LinkedIn</a>
+            <a className="link" href="https://github.com/NDS50">See my GitHub</a>
+          </p>
+        </div>
+        <div className="contact-play">
+          <label className="field">Write something in the dots
+            <input value={text} maxLength={12} onChange={(e) => setText(e.target.value)} spellCheck={false} autoComplete="off" />
+          </label>
+          <p className="score" role="status">
+            <span className="beads" aria-hidden="true">{ITEMS.map((i) => <i key={i.id} data-on={solved.includes(i.id)} />)}</span>
+            {next ? <span>You solved {solved.length} of 6. <a className="link" href={`#${next.id}-try`}>Try {next.name}</a></span> : <span>You solved all six. Thank you for playing.</span>}
+          </p>
+        </div>
       </div>
     </footer>
   )

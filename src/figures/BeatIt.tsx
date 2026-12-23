@@ -6,7 +6,7 @@ const NAMES = ['Left, question 1', 'Left, question 2', 'Right, question 1', 'Rig
 const SPOT = [[92, 70], [92, 190], [388, 70], [388, 190]]
 
 /** Tries to match entangled particles with answers fixed in advance. */
-export function BeatIt({ score }: { score: number }) {
+export function BeatIt() {
   const [plan, setPlan] = useState<Plan>([true, true, true, true])
   const [tried, setTried] = useState<Set<number>>(() => new Set([planId([true, true, true, true])]))
   const won = planPairs(plan)
@@ -41,7 +41,7 @@ export function BeatIt({ score }: { score: number }) {
               <circle cx={x} cy={y} r="34" /><text x={x} y={y + 1}>{plan[i] ? 'Yes' : 'No'}</text>
             </g>
           ))}
-          <text x="92" y="22" className="side">Left particle</text><text x="388" y="22" className="side">Right particle</text>
+          <text x="92" y="22" className="side-name">Left particle</text><text x="388" y="22" className="side-name">Right particle</text>
         </svg>
       }
     >
@@ -55,7 +55,7 @@ export function BeatIt({ score }: { score: number }) {
       </div>
       <dl className="facts">
         <div><dt>Your plan</dt><dd>{String(s).replace('-', '\u2212')}</dd></div>
-        <div><dt>Entangled pair above</dt><dd>{score.toFixed(2)}</dd></div>
+        <div><dt>Entangled, without noise</dt><dd>{(2 * Math.SQRT2).toFixed(2)}</dd></div>
       </dl>
       <p role="status" className="fine">
         {untried === undefined

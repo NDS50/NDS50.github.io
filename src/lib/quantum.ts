@@ -16,6 +16,9 @@ export function chsh(hNoise: number, cnotNoise: number, theta = Math.PI / 4): nu
   return (Math.cos(theta) + Math.sin(theta)) * (zz + xx)
 }
 
+/** The CNOT noise that gives this score, with everything else as it is. */
+export const noiseFor = (score: number, hNoise: number) => 1 - score / (Math.SQRT2 * (2 - hNoise))
+
 /** Small seeded generator, so a run can be repeated and server and client agree. */
 export function rng(seed: number) {
   let a = seed >>> 0
@@ -35,3 +38,13 @@ export function sample(p: readonly number[], shots: number, seed: number): numbe
     return p.length - 1
   })
 }
+
+/** Measured pairs that keep their luck as the noise changes, so raising it can only break more of them. */
+export type Pair = { bit: 0 | 1; luck: number }
+export function pairs(n: number, seed: number): Pair[] {
+  const next = rng(seed)
+  return Array.from({ length: n }, () => ({ bit: next() < 0.5 ? 0 : 1, luck: next() }))
+}
+/** Both halves of the two wrong outcomes together: a pair disagrees this often. */
+export const splitChance = (cnotNoise: number) => cnotNoise / 2
+export const isSplit = (p: Pair, cnotNoise: number) => p.luck < splitChance(cnotNoise)

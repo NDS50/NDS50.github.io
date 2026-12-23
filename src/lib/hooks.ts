@@ -1,13 +1,16 @@
 import { useEffect, useRef, useState, useSyncExternalStore, type RefObject } from 'react'
 
-const QUERY = '(prefers-reduced-motion: reduce)'
-const subscribe = (fn: () => void) => {
-  const m = window.matchMedia(QUERY)
-  m.addEventListener('change', fn)
-  return () => m.removeEventListener('change', fn)
+const media = (query: string) => {
+  const subscribe = (fn: () => void) => {
+    const m = window.matchMedia(query)
+    m.addEventListener('change', fn)
+    return () => m.removeEventListener('change', fn)
+  }
+  return () => useSyncExternalStore(subscribe, () => window.matchMedia(query).matches, () => false)
 }
-export const useReducedMotion = () =>
-  useSyncExternalStore(subscribe, () => window.matchMedia(QUERY).matches, () => false)
+export const useReducedMotion = media('(prefers-reduced-motion: reduce)')
+/** Figures sit above the words on narrow screens, with less room. */
+export const useNarrow = media('(max-width: 60rem)')
 
 /** True once the element has come into view, and from then on. */
 export function useSeen<T extends Element>(share = 0.35): [RefObject<T | null>, boolean] {
@@ -56,4 +59,27 @@ export function useScroll<T extends Element>(ref: RefObject<T | null>, fn: (box:
       cancelAnimationFrame(raf)
     }
   }, [ref])
+}
+
+/** Follows a story: which part is being read, as a number that runs smoothly from one part to the next. */
+export function useStory(): [RefObject<HTMLDivElement | null>, number] {
+  const ref = useRef<HTMLDivElement>(null)
+  const [t, setT] = useState(0)
+  const still = useReducedMotion()
+  useScroll(ref, () => {
+    const el = ref.current!
+    const stage = el.querySelector<HTMLElement>('.stage')!
+    const tall = stage.offsetHeight + (parseFloat(getComputedStyle(stage).top) || 0)
+    // Beside the figure, the reading line is mid-screen. Under it, it is the middle of what is left.
+    const line = tall > innerHeight * 0.9 ? innerHeight * 0.5 : tall + (innerHeight - tall) * 0.5
+    const at = [...el.querySelectorAll('[data-part]')].map((p) => {
+      const b = p.getBoundingClientRect()
+      return b.top + Math.min(b.height / 2, innerHeight * 0.26)
+    })
+    let i = 0
+    while (i < at.length - 2 && at[i + 1] < line) i++
+    const k = Math.max(0, Math.min(1, (line - at[i]) / (at[i + 1] - at[i])))
+    setT(still ? Math.round(i + k) : Math.round((i + k) * 100) / 100)
+  })
+  return [ref, t]
 }

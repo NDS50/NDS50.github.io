@@ -25,13 +25,13 @@ jobs:
       - run: npm ci
       - run: npm test
       - run: npm run build
-      # The first version stays online at /v1/, built from its tag.
+      # The version before this one stays online at /previous/, built from its tag, and out of search results.
       - uses: actions/checkout@v7
         with:
-          ref: v1
-          path: first
-      - run: npm ci && npm run build && mv dist ../dist/v1
-        working-directory: first
+          ref: fallback
+          path: previous
+      - run: npm ci && npm run build && sed -i 's|</title>|</title><meta name="robots" content="noindex">|' dist/index.html && grep -q noindex dist/index.html && mv dist ../dist/previous
+        working-directory: previous
       - uses: actions/upload-pages-artifact@v5
         if: ${{ !github.event.repository.private }}
         with:

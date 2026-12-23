@@ -3,31 +3,22 @@ import type { ReactNode } from 'react'
 type Props = {
   id: string
   name: string
-  lead: string
   tone: string
   repo: string
-  how: ReactNode
   limits: ReactNode
   stack: string
-  explain?: ReactNode
-  children: ReactNode
+  /** The scroll story, with the demo at its end. */
+  story: ReactNode
+  children?: ReactNode
 }
 
-export function Project({ id, name, lead, tone, repo, how, limits, stack, explain, children }: Props) {
+export function Project({ id, name, tone, repo, limits, stack, story, children }: Props) {
   return (
-    <section id={id} className={`project ${tone}`} aria-labelledby={`${id}-h`}>
+    <section id={id} className={`project ${tone}`} aria-labelledby={`${id}-h`} tabIndex={-1}>
+      {story}
       <div className="wrap">
-        <header className="project-head">
-          <h2 id={`${id}-h`}>{name}</h2>
-          <p className="lead">{lead}</p>
-        </header>
         {children}
-        {explain}
         <div className="notes">
-          <div>
-            <h3>How it works</h3>
-            {how}
-          </div>
           <div>
             <h3>Where it falls short</h3>
             {limits}

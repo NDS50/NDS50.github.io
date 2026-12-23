@@ -1,10 +1,10 @@
+import { Rail } from './components/Rail'
 import { Seam } from './components/Seam'
 import { About, Contact } from './sections/Close'
 import { Dna } from './sections/Dna'
 import { FitPose } from './sections/FitPose'
-import { Hero } from './sections/Hero'
-import { Index } from './sections/Index'
 import { Mosip } from './sections/Mosip'
+import { Opening } from './sections/Opening'
 import { Plant } from './sections/Plant'
 import { Quantum } from './sections/Quantum'
 import { Stock } from './sections/Stock'
@@ -23,9 +23,9 @@ export function App() {
           </nav>
         </div>
       </header>
+      <Rail />
       <main id="main" tabIndex={-1}>
-        <Hero />
-        <Index />
+        <Opening />
         <Seam to="#f4bd45" seed={1} />
         <FitPose />
         <div className="t-mustard"><Seam to="#cfe0e4" seed={2} /></div>
