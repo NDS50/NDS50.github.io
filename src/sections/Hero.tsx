@@ -25,6 +25,7 @@ export function Hero() {
             <a className="button" href="#projects">Try the projects</a>
             <a className="link" href="https://github.com/NDS50">GitHub</a>
             <a className="link" href="https://www.linkedin.com/in/naushad-siddiqui-nds50">LinkedIn</a>
+            <a className="link" href="https://nds50.github.io/marble-run/">See it in 3D</a>
           </p>
         </div>
       </div>

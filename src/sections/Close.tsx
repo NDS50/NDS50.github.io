@@ -57,6 +57,7 @@ export function Contact() {
         <p className="actions">
           <a className="button" href="https://www.linkedin.com/in/naushad-siddiqui-nds50">Message me on LinkedIn</a>
           <a className="link" href="https://github.com/NDS50">See my GitHub</a>
+          <a className="link" href="https://nds50.github.io/marble-run/">See these projects as a marble run</a>
         </p>
       </div>
     </footer>

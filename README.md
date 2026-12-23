@@ -15,6 +15,9 @@ Each project also has ready-made examples, a sentence saying what would change i
 that explains one idea: how a camera angle distorts a joint, where a score comes from, why a matrix cell
 has its value, why entangled pairs can't have agreed beforehand, and what a whole decision rule looks like.
 
+The same six projects are also a 3D marble run: <https://nds50.github.io/marble-run/>
+([code](https://github.com/NDS50/marble-run)).
+
 The look comes from colour-vision test plates: a figure hidden in dots, which you can only read once the
 noise is low enough. Figures are also darker than the ground, so they read without colour vision.
 
