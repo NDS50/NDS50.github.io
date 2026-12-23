@@ -14,9 +14,28 @@
 @font-face {
   font-family: 'Atkinson fallback';
   src: local('Arial');
+  font-weight: 200 599;
   size-adjust: 98%;
   ascent-override: 97%;
   descent-override: 29%;
+  line-gap-override: 0%;
+}
+@font-face {
+  font-family: 'Atkinson fallback';
+  src: local('Arial Bold'), local('Arial-BoldMT');
+  font-weight: 600 750;
+  size-adjust: 98.5%;
+  ascent-override: 96.5%;
+  descent-override: 28.9%;
+  line-gap-override: 0%;
+}
+@font-face {
+  font-family: 'Atkinson fallback';
+  src: local('Arial Bold'), local('Arial-BoldMT');
+  font-weight: 751 800;
+  size-adjust: 102.5%;
+  ascent-override: 92.7%;
+  descent-override: 27.7%;
   line-gap-override: 0%;
 }
 
